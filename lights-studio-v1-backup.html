@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>sat11va light</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef0f3;--pn:#fff;--tx:#14171c;--mu:#5d6572;--ln:#cfd4db;--ac:#0a7cff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101216;--pn:#1a1d23;--tx:#e8eaee;--mu:#9099a6;--ln:#2d323b;--ac:#4aa3ff}}
+:root[data-theme=dark]{--bg:#101216;--pn:#1a1d23;--tx:#e8eaee;--mu:#9099a6;--ln:#2d323b;--ac:#4aa3ff}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;padding:12px;max-width:760px;margin:auto}
+h1{font-size:20px;margin:4px 0 10px}h3{margin:14px 0 6px}
+#road{background:#0a0b0d;border-radius:14px;padding:22px 10px 26px;display:flex;justify-content:space-around;gap:6px}
+.l{width:10.5%;aspect-ratio:1;border-radius:50%;background:#000;border:2px solid #2a2d33}
+nav{display:flex;gap:6px;margin:12px 0}
+nav button{flex:1;padding:7px 4px;font-size:14px}
+button,select,input[type=number],input[type=text],textarea{font:inherit;color:var(--tx);background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.on,button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+section{display:none;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px}
+section.on{display:block}
+.st{border:1px solid var(--ln);border-radius:10px;padding:9px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.st input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--ln);border-radius:6px;background:none}
+.st input[type=number]{width:84px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.mu{color:var(--mu);font-size:13px}
+label{display:flex;gap:6px;align-items:center}
+input[type=range]{accent-color:var(--ac)}
+.bd{border-bottom:1px solid var(--ln);padding:8px 0}
+audio{width:100%;margin:6px 0}textarea{width:100%}
+</style></head><body>
+<h1>sat11va light</h1>
+<div id="road"></div>
+<div class="row"><button class="p" id="cb" onclick="connect()">Подключить</button><button onclick="connect(1)">Все устройства</button><button onclick="pw(1)">Свет вкл</button><button onclick="pw(0)">Свет выкл</button><label>Тест цвета <input type="color" id="tc" value="#ff0000" oninput="tst(this.value)"></label></div>
+<div id="bs" class="mu">не подключено</div><pre id="blg" class="mu" style="white-space:pre-wrap;margin:4px 0;font-size:12px"></pre>
+<nav><button data-t="scn" class="on">Сценарии</button><button data-t="mus">Музыка</button><button data-t="ctl">Режимы</button><button data-t="hs">Гарнитура</button></nav>
+
+<section id="scn" class="on">
+<div class="mu">Готовые комбо: нажми, и они загрузятся в редактор, где их можно менять</div><div class="row" id="pre"></div>
+<div id="steps"></div>
+<div class="row"><button onclick="addStep()">+ Шаг</button>
+<button class="p" id="go" onclick="toggle()">▶ Запустить</button>
+<label><input type="checkbox" id="lp" checked> Повторять</label>
+<label><input type="checkbox" id="sp"> Бегущий эффект (только на экране)</label></div>
+<div class="row"><input type="text" id="nm" placeholder="Название сценария" value="Мой сценарий"><button onclick="save()">Сохранить</button></div>
+<h3>Мои сценарии</h3><div id="lib"></div>
+<div class="row"><button onclick="ex()">Копия в текст</button><button onclick="im()">Загрузить из текста</button></div>
+<textarea id="xt" rows="3" placeholder="Сюда попадёт копия всех сценариев. Сохрани её в заметки, чтобы не потерять. Чтобы восстановить, вставь текст сюда и нажми «Загрузить»."></textarea>
+<p class="mu">Скорость стробоскопа ограничена примерно 7 вспышками в секунду: быстрее Bluetooth-контроллер не успевает. Реальная подсветка получает цвет первой лампы, все лампы светят одинаково.</p>
+</section>
+
+<section id="mus">
+<p class="mu">Самая точная реакция у музыки из файла, который играет прямо здесь. Микрофон ловит звук из динамиков, но Android при включённом микрофоне может приглушать музыку, это ограничение телефона, не страницы.</p>
+<div class="row"><button class="p" id="mb" onclick="mtog()">▶ Включить цветомузыку</button><button id="mi" onclick="micT()">Микрофон: выкл</button></div>
+<audio id="au" controls></audio><input type="file" id="fl" accept="audio/*">
+<div id="bands"></div>
+<div class="row"><label>Фон <input type="color" id="bg" value="#080018"></label>
+<label>Чувствительность <input type="range" id="se" min="0.5" max="6" step="0.1" value="2.5"></label>
+<label>Порог <input type="range" id="th" min="0" max="0.9" step="0.01" value="0.35"></label>
+<label>Затухание <input type="range" id="re" min="0.5" max="0.98" step="0.01" value="0.85"></label></div>
+<p class="mu">Полосы подстраиваются под громкость музыки сами. Басы примерно 30–150 Гц, середина 150–2000, высокие 2000–8000.</p>
+</section>
+
+<section id="ctl">
+<p>Встроенные режимы контроллера идут без телефона. Выбери режим, потом выключи питание подсветки на несколько секунд и включи: так проверишь, запоминает ли она его. Номера режимов не проверены, пробуй и записывай, какой что делает.</p>
+<div class="row"><label>Режим (128–156) <input type="number" id="mm" min="128" max="156" value="128"></label>
+<label>Скорость <input type="range" id="ms" min="0" max="100" value="50"></label>
+<label>Яркость <input type="range" id="mbr" min="0" max="100" value="100"></label></div>
+<div class="row"><button class="p" onclick="sendMode()">Отправить режим</button><button onclick="sendSB()">Скорость и яркость</button></div>
+</section>
+
+<section id="hs">
+<p>Кнопки гарнитуры (Cardo и другие) приходят на телефон как медиа-клавиши.</p>
+<div class="row"><button id="hb" onclick="headset()">Включить управление с гарнитуры</button></div>
+<p class="mu">Следующий трек: следующий сценарий из «Моих сценариев». Предыдущий трек: предыдущий. Пауза и воспроизведение: стоп и старт. Страница должна оставаться открытой в Chrome.</p>
+</section>
+
+<script>
+const N=8,$=id=>document.getElementById(id),road=$('road');
+for(let i=0;i<N;i++){const d=document.createElement('div');d.className='l';road.appendChild(d)}
+const lamps=[...road.children];
+const h2r=h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]};
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+try{navigator.storage.persist()}catch(e){}
+
+/* Bluetooth */
+let ch=null,dev=null,last='',pend=null,Q=Promise.resolve(),qn=0;
+const lg=m=>{$('blg').textContent+=m+'\n'},U=s=>`0000${s}-0000-1000-8000-00805f9b34fb`;
+const wr=p=>{const a=new Uint8Array(p);return ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(a):ch.writeValue(a)};
+const cmd=p=>{if(!ch){lg('Нет подключения');return}qn++;Q=Q.then(()=>wr(p)).catch(e=>lg('Ошибка записи: '+e.message)).finally(()=>qn--)};
+const driver={send(c){pend=c[0]}};
+setInterval(()=>{if(!ch||!pend||qn>1)return;const c=pend.map(v=>Math.round(Math.max(0,Math.min(255,v)))),k=c+'';if(k===last)return;last=k;cmd([0x7e,7,5,3,c[0],c[1],c[2],0x10,0xef])},60);
+function pw(on){if(on)last='';cmd(on?[0x7e,4,4,0xf0,0,1,0xff,0,0xef]:[0x7e,4,4,0,0,0,0xff,0,0xef])}
+function tst(h){if(!ch)return;stopAll(1);last='';pend=h2r(h)}
+function sendMode(){stopAll(1);cmd([0x7e,5,3,+$('mm').value,3,0xff,0xff,0,0xef])}
+function sendSB(){cmd([0x7e,4,2,+$('ms').value,0xff,0xff,0xff,0,0xef]);cmd([0x7e,4,1,+$('mbr').value,1,0xff,0xff,0,0xef])}
+async function connect(all){
+ if(dev&&dev.gatt.connected){dev.gatt.disconnect();return}
+ try{const o={optionalServices:['fff0','ffe0','ffe5','ffd0','ffb0'].map(U)};
+ if(all)o.acceptAllDevices=true;else o.filters=[{namePrefix:'BLEDOM'},{namePrefix:'ELK'}];
+ const d=await navigator.bluetooth.requestDevice(o);dev=d;lg('Устройство: '+d.name);
+ d.addEventListener('gattserverdisconnected',()=>{ch=null;$('bs').textContent='отключено';$('cb').textContent='Подключить'});
+ const s=await d.gatt.connect();ch=null;
+ for(const v of await s.getPrimaryServices()){lg('сервис '+v.uuid);for(const c of await v.getCharacteristics()){const pr=Object.keys(c.properties).filter(k=>c.properties[k]).join(',');lg('  '+c.uuid+' ['+pr+']');if(!ch&&(c.properties.write||c.properties.writeWithoutResponse)&&/fff3|ffe1|ffe9|ffd9/.test(c.uuid))ch=c}}
+ if(ch){await wr([0x7e,4,4,0xf0,0,1,0xff,0,0xef]);$('bs').textContent='подключено: '+d.name;$('cb').textContent='Отключить'}else $('bs').textContent='подключено, но канал записи не найден';
+ }catch(e){lg('Ошибка: '+e.message);$('bs').textContent='не подключено'}}
+
+function setLamps(c){c.forEach((v,i)=>{const s=`rgb(${v.map(Math.round)})`;lamps[i].style.background=s;lamps[i].style.boxShadow=`0 0 ${8+Math.max(...v)/8}px ${s}`});driver.send(c)}
+setLamps(Array(N).fill([0,0,0]));
+
+/* сценарии */
+let steps=[{type:'gradient',colors:['#ff00ff','#00ffff'],dur:6000,speed:4},{type:'strobe',colors:['#ff00ff','#00ffff'],dur:4000,speed:6}];
+try{const d=JSON.parse(localStorage.getItem('draft'));if(Array.isArray(d)&&d.length)steps=d}catch(e){}
+const draft=()=>{try{localStorage.setItem('draft',JSON.stringify(steps))}catch(e){}};
+const T={static:'Статика',strobe:'Стробоскоп',gradient:'Градиент',pulse:'Пульсация'};
+function draw(){$('steps').innerHTML=steps.map((s,i)=>`<div class="st"><b>${i+1}</b>
+<select onchange="up(${i},'type',this.value)">${Object.keys(T).map(k=>`<option value="${k}"${k==s.type?' selected':''}>${T[k]}</option>`).join('')}</select>
+${s.colors.map((c,j)=>`<input type="color" value="${c}" oninput="steps[${i}].colors[${j}]=this.value;draft()">`).join('')}
+<button onclick="cl(${i},1)">+</button><button onclick="cl(${i},-1)">−</button>
+<label>сек <input type="number" min="0.2" step="0.5" value="${s.dur/1000}" onchange="up(${i},'dur',this.value*1000)"></label>
+<label>скорость <input type="range" min="1" max="20" value="${s.speed}" oninput="steps[${i}].speed=+this.value;draft()"></label>
+<button onclick="mv(${i},-1)">↑</button><button onclick="mv(${i},1)">↓</button><button onclick="steps.splice(${i},1);draw()">✕</button></div>`).join('');draft()}
+function up(i,k,v){steps[i][k]=v;if(k=='type')draw();else draft()}
+function cl(i,d){const c=steps[i].colors;if(d>0)c.push('#ffffff');else if(c.length>1)c.pop();draw()}
+function mv(i,d){const j=i+d;if(j<0||j>=steps.length)return;[steps[i],steps[j]]=[steps[j],steps[i]];draw()}
+function addStep(){steps.push({type:'static',colors:['#ff8800'],dur:2000,speed:5});draw()}
+function colorAt(s,t,i){const C=s.colors.map(h2r),n=C.length,off=$('sp').checked?i/N:0,sp=s.speed;
+ if(s.type=='static')return C[i%n];
+ if(s.type=='strobe'){const p=t/1000*Math.min(sp,7)+off,k=Math.floor(p);return p-k<.5?C[k%n]:[0,0,0]}
+ if(s.type=='gradient'){const p=((t/1000*sp*.1+off)%1)*n,a=Math.floor(p);return mix(C[a%n],C[(a+1)%n],p-a)}
+ const p=t/1000*Math.min(sp,7)+off,k=Math.floor(p),v=Math.sin(Math.PI*(p-k));return C[k%n].map(x=>x*v)}
+
+/* один активный источник: сценарий или музыка */
+let src=null,t0=0,cur=-1;
+function ui(){$('go').textContent=src=='scn'?'■ Остановить':'▶ Запустить';$('mb').textContent=src=='mus'?'■ Выключить цветомузыку':'▶ Включить цветомузыку'}
+function stopAll(keep){src=null;micOff();$('au').pause();ui();if(!keep)setLamps(Array(N).fill([0,0,0]))}
+function toggle(){if(src=='scn'){stopAll();return}stopAll(1);src='scn';t0=performance.now();ui()}
+function mtog(){if(src=='mus'){stopAll();return}stopAll(1);ctx();src='mus';ui()}
+function frame(now){requestAnimationFrame(frame);
+ if(src=='scn'&&steps.length){const tot=steps.reduce((a,s)=>a+s.dur,0);let t=Math.max(0,now-t0);
+  if(t>=tot&&!$('lp').checked){stopAll();return}t%=tot;let s=steps[0];for(const x of steps){if(t<x.dur){s=x;break}t-=x.dur}
+  setLamps(lamps.map((_,i)=>colorAt(s,t,i)))}
+ else if(src=='mus')music()}
+requestAnimationFrame(frame);
+
+/* библиотека сценариев */
+const store=()=>{try{return JSON.parse(localStorage.getItem('scn')||'{}')}catch(e){return{}}};
+const put=o=>{try{localStorage.setItem('scn',JSON.stringify(o))}catch(e){lg('Не удалось сохранить')}};
+let dq=-1;
+function lib(){const ks=Object.keys(store());$('lib').innerHTML=ks.length?ks.map((k,i)=>`<div class="st"><b style="flex:1">${esc(k)}</b><button onclick="ld(${i})">Открыть</button><button class="p" onclick="pl(${i})">▶</button><button onclick="dl(${i})">${dq===i?'Удалить?':'✕'}</button></div>`).join(''):'<p class="mu">Пока пусто: настрой сценарий и нажми «Сохранить».</p>'}
+function save(){const o=store();o[$('nm').value.trim()||'Без названия']=JSON.parse(JSON.stringify(steps));put(o);lib()}
+function ld(i){const o=store(),k=Object.keys(o)[i];if(!k)return;steps=JSON.parse(JSON.stringify(o[k]));$('nm').value=k;cur=i;draw()}
+function pl(i){ld(i);stopAll(1);src='scn';t0=performance.now();ui()}
+function dl(i){if(dq===i){const o=store();delete o[Object.keys(o)[i]];put(o);dq=-1}else dq=i;lib()}
+function ex(){$('xt').value=JSON.stringify(store())}
+function im(){try{put(Object.assign(store(),JSON.parse($('xt').value)));lib()}catch(e){lg('Не получилось прочитать текст')}}
+const R=['#ff0000','#ff8800','#ffee00','#00ff00','#00ffee','#0044ff','#aa00ff'];
+const P=[['Радуга',1,[{type:'gradient',colors:R,dur:10000,speed:6}]],
+['Огонь',1,[{type:'gradient',colors:['#ff2000','#ff7a00','#ffc400'],dur:4000,speed:12}]],
+['Океан',1,[{type:'gradient',colors:['#003cff','#00c8ff','#00ffb4'],dur:8000,speed:5}]],
+['Закат',0,[{type:'gradient',colors:['#ff3d00','#ff0080','#6a00ff'],dur:8000,speed:4}]],
+['Неон-стробо',0,[{type:'strobe',colors:['#ff00ff','#00ffff'],dur:5000,speed:7}]],
+['Дыхание',0,[{type:'pulse',colors:['#00ffa0','#0088ff'],dur:6000,speed:1}]],
+['Контраст',0,[{type:'static',colors:['#ff00aa','#00ffee'],dur:3000,speed:1},{type:'strobe',colors:['#ff00aa','#00ffee'],dur:3000,speed:4}]],
+['Вечеринка',1,[{type:'strobe',colors:['#ff0080','#00ff80','#8000ff','#ffff00'],dur:4000,speed:7},{type:'gradient',colors:R,dur:5000,speed:10},{type:'pulse',colors:['#ff0000','#00aaff'],dur:4000,speed:3}]],
+['Янтарный свет',0,[{type:'static',colors:['#ff6a00'],dur:5000,speed:1}]]];
+$('pre').innerHTML=P.map((p,i)=>`<button onclick="loadP(${i})">${p[0]}</button>`).join('');
+function loadP(i){steps=JSON.parse(JSON.stringify(P[i][2]));$('sp').checked=!!P[i][1];$('nm').value=P[i][0];draw()}
+lib();draw();
+
+/* цветомузыка */
+const B=[{on:1,lo:30,hi:150,c:'#ff0033'},{on:0,lo:150,hi:2000,c:'#00ff66'},{on:0,lo:2000,hi:8000,c:'#3377ff'}],lv=[0,0,0],pk=[.1,.1,.1];
+$('bands').innerHTML=B.map((b,i)=>`<div class="bd row"><label><input type="checkbox" ${b.on?'checked':''} onchange="B[${i}].on=this.checked">Полоса ${i+1}</label>
+<input type="number" value="${b.lo}" onchange="B[${i}].lo=+this.value" style="width:80px"> – <input type="number" value="${b.hi}" onchange="B[${i}].hi=+this.value" style="width:80px"> Гц
+<input type="color" value="${b.c}" oninput="B[${i}].c=this.value"></div>`).join('');
+let ac,an,data,wired,mst,mn;
+function ctx(){if(!ac){ac=new AudioContext();an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.4;data=new Uint8Array(an.frequencyBinCount)}if(ac.state=='suspended')ac.resume()}
+$('fl').onchange=e=>{const f=e.target.files[0];if(!f)return;ctx();$('au').src=URL.createObjectURL(f);if(!wired){const s=ac.createMediaElementSource($('au'));s.connect(an);s.connect(ac.destination);wired=1}$('au').play()};
+$('au').onplay=()=>{ctx();if(src!='mus'){src='mus';ui()}};
+async function micT(){if(mst){micOff();return}
+ try{ctx();mst=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});mn=ac.createMediaStreamSource(mst);mn.connect(an);if(src!='mus'){src='mus';ui()}$('mi').textContent='Микрофон: вкл'}
+ catch(e){lg('Микрофон: '+e.message)}}
+function micOff(){if(mst){mst.getTracks().forEach(t=>t.stop());mn.disconnect();mst=null}$('mi').textContent='Микрофон: выкл'}
+function music(){const bg=h2r($('bg').value);let c=bg.slice();
+ if(an){an.getByteFrequencyData(data);const hz=ac.sampleRate/an.fftSize,th=+$('th').value,se=+$('se').value,re=+$('re').value;
+  B.forEach((b,k)=>{if(!b.on)return;const a=Math.max(0,Math.floor(b.lo/hz)),z=Math.min(data.length-1,Math.ceil(b.hi/hz));let s=0;for(let j=a;j<=z;j++)s+=data[j];
+   const r0=s/Math.max(1,z-a+1)/255;pk[k]=Math.max(r0,pk[k]*.998,.08);const r=r0/pk[k];lv[k]=r>lv[k]?r:lv[k]*re;
+   const I=Math.min(1,Math.max(0,(lv[k]-th)/(1-th)*se)),bc=h2r(b.c);c=c.map((v,x)=>Math.min(255,v+bc[x]*I))})}
+ setLamps(Array(N).fill(c))}
+
+/* гарнитура: медиа-клавиши */
+let ha=null;
+function wav(){const n=8000,b=new DataView(new ArrayBuffer(44+n));const w=(o,s)=>[...s].forEach((ch,i)=>b.setUint8(o+i,ch.charCodeAt(0)));
+ w(0,'RIFF');b.setUint32(4,36+n,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,n,true);b.setUint32(28,n,true);b.setUint16(32,1,true);b.setUint16(34,8,true);w(36,'data');b.setUint32(40,n,true);
+ for(let i=0;i<n;i++)b.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function go(d){const ks=Object.keys(store());if(!ks.length)return;cur=(cur+d+ks.length)%ks.length;pl(cur)}
+function headset(){const m=navigator.mediaSession;
+ if(ha){ha.pause();ha=null;['nexttrack','previoustrack','play','pause'].forEach(a=>{try{m.setActionHandler(a,null)}catch(e){}});$('hb').textContent='Включить управление с гарнитуры';$('hb').className='';return}
+ try{ha=new Audio(wav());ha.loop=true;ha.play();
+ m.metadata=new MediaMetadata({title:'sat11va light',artist:'Управление с гарнитуры'});
+ m.setActionHandler('nexttrack',()=>go(1));m.setActionHandler('previoustrack',()=>go(-1));
+ m.setActionHandler('play',()=>{if(src!='scn')toggle()});m.setActionHandler('pause',()=>{if(src=='scn')toggle()});
+ $('hb').textContent='Выключить управление с гарнитуры';$('hb').className='on'}catch(e){ha=null;lg('Медиа-клавиши не поддерживаются')}}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on')});
+</script></body></html>
